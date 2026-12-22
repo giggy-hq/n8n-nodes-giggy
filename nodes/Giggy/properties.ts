@@ -99,12 +99,12 @@ export const properties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['speech'] } },
 		options: [
 			{
-				name: 'Batch (Free, Queued)',
+				name: 'Batch (Lowest Cost, Queued)',
 				value: 'batch',
-				description: 'Uses zero credits; waits in the Batch queue',
+				description: 'Consumes the fewest credits; waits at the lowest queue priority',
 			},
 			{
-				name: 'Fast (Paid)',
+				name: 'Fast (Priority)',
 				value: 'fast',
 				description: 'Consumes credits with higher queue priority',
 			},

@@ -50,7 +50,7 @@ Generation waits for completed MP3 audio. The request timeout defaults to 600 se
 Each execution/node/input item receives a stable idempotency key so automatic retries within that execution reuse the same operation. For an intentional retry across executions, set an explicit stable key and keep text, voice, mode, and speed unchanged. Never use the same key for a different request. After an ambiguous timeout, reconcile the existing operation through Giggy Generation History or the documented generation API before resubmitting with a different key.
 
 - **401:** select a valid Giggy API credential.
-- **402:** review account credits and API-key budgets; Fast is paid.
+- **402:** review account credits and API-key budgets; Batch and Fast both use credits.
 - **404:** choose a voice accessible to this API key's Entity.
 - **409:** an idempotency key was reused for different settings.
 - **422:** correct the text or voice settings according to the API response.
