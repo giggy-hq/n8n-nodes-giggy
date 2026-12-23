@@ -89,7 +89,7 @@ export const properties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['speech'] } },
 		placeholder: 'e.g. Hello from Giggy. This is my first voiceover.',
 		description:
-			'Text to speak: Batch allows 1,250 Unicode characters; Fast allows 20,000. Emoji are not supported.',
+			'Text to speak: up to 20,000 Unicode characters in Batch or Fast. Emoji are not supported.',
 	},
 	{
 		displayName: 'Mode',

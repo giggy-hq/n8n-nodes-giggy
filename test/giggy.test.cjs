@@ -50,10 +50,10 @@ test('Fast preserves the requested speed, binary field, timeout, and retry ident
   assert.ok(result[0].binary.voiceover);
 });
 test('Unicode code points, rather than UTF-16 units, determine the Batch limit', async () => {
-  const ctx = context({ text: '𐐀'.repeat(1250) }); await node.execute.call(ctx); assert.equal(ctx.calls.length, 1);
+  const ctx = context({ text: '𐐀'.repeat(20000) }); await node.execute.call(ctx); assert.equal(ctx.calls.length, 1);
 });
 for (const [label, input] of [
-  ['blank text', { text: ' ' }], ['Batch text limit', { text: 'a'.repeat(1251) }],
+  ['blank text', { text: ' ' }], ['Batch text limit', { text: 'a'.repeat(20001) }],
   ['Fast text limit', { mode: 'fast', text: 'a'.repeat(20001) }], ['invalid voice', { voiceId: 'bad' }],
   ['invalid mode', { mode: 'streaming' }], ['invalid speed', { options: { speed: 0 } }],
   ['invalid timeout', { options: { timeout: 601 } }], ['unsafe output field', { options: { binaryProperty: '__proto__' } }],

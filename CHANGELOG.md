@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Batch accepts up to 20,000 characters, the same as Fast (was 1,250).
+- Batch is no longer labelled free; it consumes credits.
+
 ## 0.1.1
 
 - Use api.giggy.ai as the default API origin; preserve legacy API compatibility.

@@ -18,8 +18,8 @@ export async function generateSpeech(
 		throw new NodeOperationError(this.getNode(), message, { itemIndex });
 	};
 	if (!['batch', 'fast'].includes(mode)) reject('Choose Batch or Fast generation');
-	if (!text.trim() || [...text].length > (mode === 'batch' ? 1250 : 20000))
-		reject(`Enter between 1 and ${mode === 'batch' ? 1250 : 20000} characters of speech text`);
+	if (!text.trim() || [...text].length > 20000)
+		reject('Enter between 1 and 20000 characters of speech text');
 	if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(voiceId))
 		reject('Choose a voice or enter a valid voice UUID from Giggy');
 	if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0.25 || speed > 4)

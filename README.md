@@ -26,10 +26,10 @@ n8n encrypts credentials at rest. The node sends your key only through n8n's aut
 - **Voice Source:** Public Library or My Custom Voices.
 - **Voice:** search/select a voice, or enter an existing Giggy voice UUID using By ID.
 - **Text:** the text to speak. Emoji are not supported by the API.
-- **Mode:** Batch (free, queued) or Fast (paid, higher queue priority).
+- **Mode:** Batch (lowest queue priority, from $0.60/1M characters) or Fast (higher queue priority, from $0.80/1M characters). Both accept up to 20,000 characters per item.
 - **Options:** speed (0.25–4), output binary field (default `data`), timeout (1–600 seconds), and an optional idempotency key.
 
-Batch accepts up to 1,250 Unicode code points; Fast accepts up to 20,000. Batch uses zero credits but remains subject to queues, limits, and availability. Fast consumes credits under [Giggy pricing](https://giggy.ai/pricing). The node never switches modes after a failure.
+Batch and Fast accept up to 20,000 Unicode code points. Batch runs at the lowest queue priority and remains subject to queues, limits, and availability. Both consume credits under [Giggy pricing](https://giggy.ai/pricing). The node never switches modes after a failure.
 
 The result contains `speech.mp3` as n8n binary data with MIME type `audio/mpeg`. Connect that binary field to another node to upload, attach, or process the audio. Input JSON and binary fields are preserved; output JSON also contains the mode, voice ID, idempotency key, request ID, and character cost returned by the API. Standard workflow binary output is the recommended path for audio; AI tool callers receive JSON metadata and should not expect the MP3 to be available as text.
 
