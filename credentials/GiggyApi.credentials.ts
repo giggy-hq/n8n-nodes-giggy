@@ -8,7 +8,7 @@ import type {
 export class GiggyApi implements ICredentialType {
 	name = 'giggyApi';
 	displayName = 'Giggy API';
-	documentationUrl = 'https://github.com/giggy-ai/n8n-nodes-giggy#credentials';
+	documentationUrl = 'https://github.com/giggy-hq/n8n-nodes-giggy#credentials';
 	icon = {
 		light: 'file:../nodes/Giggy/giggy.svg',
 		dark: 'file:../nodes/Giggy/giggy.dark.svg',
