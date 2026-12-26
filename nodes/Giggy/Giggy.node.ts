@@ -8,6 +8,8 @@ import type {
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 import { properties } from './properties';
 import { generateSpeech } from './generateSpeech';
+import { submitTranscription } from './submitTranscription';
+import { getTranscription } from './getTranscription';
 import { getVoicePage, searchVoices } from './voiceCatalog';
 
 export class Giggy implements INodeType {
@@ -18,7 +20,7 @@ export class Giggy implements INodeType {
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Generate speech and discover Giggy voices',
+		description: 'Generate speech, transcribe recordings, and discover Giggy voices',
 		defaults: { name: 'Giggy' },
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
@@ -35,6 +37,7 @@ export class Giggy implements INodeType {
 				const operation = this.getNodeParameter('operation', itemIndex) as string;
 				if (
 					(resource === 'speech' && operation !== 'generate') ||
+					(resource === 'transcription' && !['submit', 'get'].includes(operation)) ||
 					(resource === 'voice' && operation !== 'getMany')
 				)
 					throw new NodeOperationError(this.getNode(), 'Choose a supported operation', {
@@ -42,6 +45,20 @@ export class Giggy implements INodeType {
 					});
 				if (resource === 'speech') {
 					output.push(await generateSpeech.call(this, itemIndex));
+					continue;
+				}
+				if (resource === 'transcription') {
+					if (operation === 'submit') {
+						output.push(await submitTranscription.call(this, itemIndex));
+					} else if (operation === 'get') {
+						output.push(await getTranscription.call(this, itemIndex));
+					} else {
+						throw new NodeOperationError(
+							this.getNode(),
+						'Choose Submit or Get for Transcription',
+							{ itemIndex },
+						);
+					}
 					continue;
 				}
 				if (resource !== 'voice')

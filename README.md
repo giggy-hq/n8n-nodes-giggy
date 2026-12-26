@@ -1,6 +1,8 @@
 # n8n-nodes-giggy
 
-Official [Giggy](https://giggy.ai) nodes for n8n. Generate MP3 speech from text and discover public or account-owned custom voices.
+[Giggy](https://giggy.ai) · [Text to Speech](https://giggy.ai/text-to-speech) · [Speech to Text](https://giggy.ai/speech-to-text) · [Voice Library](https://giggy.ai/voice-library) · [Voice Cloning](https://giggy.ai/voice-cloning) · [OpenAI TTS Alternative](https://giggy.ai/compare/openai-tts-alternative) · [Pricing](https://giggy.ai/pricing)
+
+Official [Giggy](https://giggy.ai) nodes for n8n. Generate MP3 speech, submit and retrieve recorded transcriptions, and discover public or account-owned custom voices.
 
 [n8n](https://n8n.io) is a workflow automation platform. This package integrates Giggy's existing public Speech API; it does not host models or require a local Giggy worker.
 
@@ -8,7 +10,7 @@ Official [Giggy](https://giggy.ai) nodes for n8n. Generate MP3 speech from text 
 
 On self-hosted n8n, install `n8n-nodes-giggy` using **Settings → Community Nodes**. See the [n8n community-node installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).
 
-n8n Cloud availability requires n8n verification. This package has not yet been approved; publication alone does not make it available on Cloud.
+n8n's [existing Giggy catalog entry](https://n8n.io/integrations/giggy/) identifies the integration as verified, checked November 3, 2026. The catalog currently advertises MP3 generation. Recorded-transcription operations in this working tree are unreleased; existing verification does not establish approval or availability of those additions. Check the installed release's capabilities before using an operation.
 
 ## Credentials
 
@@ -29,7 +31,7 @@ n8n encrypts credentials at rest. The node sends your key only through n8n's aut
 - **Mode:** Batch (lowest queue priority, from $0.60/1M characters) or Fast (higher queue priority, from $0.80/1M characters). Both accept up to 20,000 characters per item.
 - **Options:** speed (0.25–4), output binary field (default `data`), timeout (1–600 seconds), and an optional idempotency key.
 
-Batch and Fast accept up to 20,000 Unicode code points. Batch runs at the lowest queue priority and remains subject to queues, limits, and availability. Both consume credits under [Giggy pricing](https://giggy.ai/pricing). The node never switches modes after a failure.
+Batch and Fast consume credits under [Giggy pricing](https://giggy.ai/pricing) (2,500 free credits at signup). Batch runs at the lowest queue priority and remains subject to queues, limits, and availability. The node never switches modes after a failure.
 
 The result contains `speech.mp3` as n8n binary data with MIME type `audio/mpeg`. Connect that binary field to another node to upload, attach, or process the audio. Input JSON and binary fields are preserved; output JSON also contains the mode, voice ID, idempotency key, request ID, and character cost returned by the API. Standard workflow binary output is the recommended path for audio; AI tool callers receive JSON metadata and should not expect the MP3 to be available as text.
 
@@ -38,6 +40,12 @@ The result contains `speech.mp3` as n8n binary data with MIME type `audio/mpeg`.
 List public library voices or completed custom voices belonging to the API key's account. Public voices support language and text filters. Choose a total Limit or Return All. The node uses the API's 20-result pages; it stops at the API pagination boundary with an explicit message rather than returning an incomplete catalog as complete.
 
 **Simplify** returns voice ID, name, category, labels, description, and preview URL. Disable it for the complete API voice object. Saved/bookmarked library voices are not part of My Custom Voices.
+
+### Transcription: Submit and Get
+
+- **Submit** accepts an existing n8n binary field containing PCM16 little-endian mono 16 kHz WAV, validates it before sending, and submits Batch or Fast once. HTTP 202 returns `generation_uuid` and status; it is an admission response, not transcript completion.
+- **Get** checks the generation's current status. Pending states are returned explicitly; failed and cancelled states are returned with an error. Only a completed generation follows its signed transcript URL, without forwarding the Giggy API key, and returns canonical transcript text.
+- Optional `client_request_id` must be a UUID. No polling loop, transcoding, or automatic resubmission is performed.
 
 ## Example workflow
 
@@ -71,14 +79,18 @@ npm test
 npm pack --dry-run
 ```
 
-The maintained test suite covers payloads, binary output, pagination, item linking, credential masking, idempotency, Unicode limits, validation, and explicit failure behavior. Tested in n8n 2.43.4 with live public-voice discovery and successful Batch and Fast generation, including n8n-managed MP3 binary output. A programmatic node is used to validate MP3 responses, prepare n8n-managed binary data, and aggregate paginated voice requests.
+The maintained test suite covers TTS and voice catalog behavior plus recorded STT WAV validation, Batch/Fast 202 admission, generation states, canonical signed-result retrieval, no-retry behavior, and item pairing. The new STT tests are mocked; live STT and account-level n8n testing remain unverified. Existing TTS/voice testing evidence is recorded separately from this source change. A programmatic node validates media, prepares n8n-managed binary data, handles dependent status/result calls, and aggregates paginated voice requests.
 
 ## Release and verification
 
-The public source is [giggy-ai/n8n-nodes-giggy](https://github.com/giggy-hq/n8n-nodes-giggy). Version-tag releases publish through GitHub Actions with npm provenance. Configure npm authorization before creating the first version tag; the package is then submitted through the [n8n Creator Portal](https://creators.n8n.io/nodes). Verification is granted only by n8n after review.
+The public source is [giggy-hq/n8n-nodes-giggy](https://github.com/giggy-hq/n8n-nodes-giggy). Version-tag releases publish through GitHub Actions with npm provenance. Configure npm authorization before creating the first version tag; the package is then submitted through the [n8n Creator Portal](https://creators.n8n.io/nodes). Verification is granted only by n8n after review.
 
 ## Resources
 
+- [Giggy AI Voice Platform](https://giggy.ai)
+- [Giggy Text to Speech](https://giggy.ai/text-to-speech) & [Voice Library (25,000+ voices)](https://giggy.ai/voice-library)
+- [Giggy Speech to Text](https://giggy.ai/speech-to-text) & [Voice Cloning](https://giggy.ai/voice-cloning)
+- [OpenAI TTS Alternative](https://giggy.ai/compare/openai-tts-alternative)
 - [Giggy Speech API documentation](https://giggy.ai/docs/speech-api)
 - [Live OpenAPI contract](https://api.giggy.ai/v1/openapi.json)
 - [Giggy examples](https://github.com/giggy-hq/giggy-examples)

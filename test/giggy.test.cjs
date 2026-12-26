@@ -8,10 +8,11 @@ const voiceId = '6a328359-271d-4c40-b861-b5d608fc7c68';
 const audio = Buffer.from([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0]);
 const node = new Giggy();
 function context(parameters = {}, responses = []) {
-  const calls = [];
+  const calls = []; const unauthenticatedCalls = [];
   const defaults = { resource: 'speech', operation: 'generate', text: 'Hello from Giggy.',
-    voiceId, mode: 'batch', options: {}, voiceSource: 'public', returnAll: false, limit: 50, filters: {}, simplify: true };
-  return { calls, getInputData: () => [{ json: { source: 'workflow' } }],
+    voiceId, mode: 'batch', transcriptionMode: 'batch', binaryProperty: 'data', language: '', clientRequestId: '', generationUuid: '11111111-1111-4111-8111-111111111111', options: {}, voiceSource: 'public', returnAll: false, limit: 50, filters: {}, simplify: true };
+  const inputItems = parameters.inputItems || [{ json: { source: 'workflow' }, binary: parameters.inputBinary || {} }];
+  return { calls, unauthenticatedCalls, getInputData: () => inputItems,
     getNode: () => ({ id: 'giggy-node', name: 'Giggy', type: 'n8n-nodes-giggy.giggy', typeVersion: 1, position: [0, 0] }),
     getExecutionId: () => '42', getNodeParameter: (name) => ({ ...defaults, ...parameters })[name],
     continueOnFail: () => false, helpers: {
@@ -22,8 +23,27 @@ function context(parameters = {}, responses = []) {
         if (response instanceof Error) throw response;
         return response;
       },
+      httpRequest: async function (request) {
+        unauthenticatedCalls.push(request);
+        if (parameters.artifactError) throw parameters.artifactError;
+        return parameters.artifact || { text: 'recognized words', language: 'en', audio_duration_ms: 1200 };
+      },
+      getBinaryDataBuffer: async function (itemIndex, fieldName) {
+        assert.ok(Number.isInteger(itemIndex) && itemIndex >= 0);
+        assert.equal(fieldName, 'data');
+        const value = (inputItems[itemIndex]?.binary || parameters.inputBinary)?.[fieldName]?.data;
+        return Buffer.isBuffer(value) ? value : Buffer.from(value || []);
+      },
       prepareBinaryData: async (bytes, fileName, mimeType) => ({ data: bytes.toString('base64'), fileName, mimeType }),
     } };
+}
+function validWav(dataBytes = 16000) {
+  const wav = Buffer.alloc(44 + dataBytes);
+  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(dataBytes, 40);
+  return wav;
 }
 
 test('credentials are masked and authenticate only against the public API', () => {
@@ -98,4 +118,68 @@ test('Custom voice search uses the owned-voice endpoint and supports nullable na
 test('Full catalog output preserves fields when Simplify is disabled', async () => {
   const ctx = context({ resource: 'voice', operation: 'getMany', simplify: false }, [{ voices: [{ voice_id: voiceId, name: 'Voice', extra: 'raw' }] }]);
   const [result] = await node.execute.call(ctx); assert.equal(result[0].json.extra, 'raw');
+});
+
+for (const mode of ['batch', 'fast']) test(`${mode} transcription submits WAV once and pairs the admitted generation`, async () => {
+  const wav = validWav(); const generationUuid = '11111111-1111-4111-8111-111111111111';
+  const ctx = context({ resource: 'transcription', operation: 'submit', transcriptionMode: mode,
+    inputBinary: { data: { data: wav } }, clientRequestId: generationUuid },
+    [{ statusCode: 202, body: { generation: { generation_uuid: generationUuid, status: 'queued' } } }]);
+  const [result] = await node.execute.call(ctx);
+  assert.equal(ctx.calls.length, 1); assert.equal(ctx.calls[0].url, 'https://api.giggy.ai/v1/audio/transcriptions');
+  assert.equal(ctx.calls[0].qs.mode, mode); assert.equal(ctx.calls[0].qs.client_request_id, generationUuid);
+  assert.equal(ctx.calls[0].headers['Content-Type'], 'audio/wav'); assert.deepEqual(ctx.calls[0].body, wav);
+  assert.equal(ctx.calls[0].returnFullResponse, true); assert.equal(ctx.calls[0].json, false);
+  assert.equal(result[0].json.status, 'queued'); assert.deepEqual(result[0].pairedItem, { item: 0 });
+});
+
+for (const [label, inputBinary, clientRequestId] of [
+  ['missing binary', {}, ''],
+  ['invalid WAV', { data: { data: Buffer.from('not wav') } }, ''],
+  ['short WAV', { data: { data: validWav(15998) } }, ''],
+  ['invalid client UUID', { data: { data: validWav() } }, 'not-a-uuid'],
+]) test(`Transcription ${label} is rejected before admission`, async () => {
+  const ctx = context({ resource: 'transcription', operation: 'submit', inputBinary, clientRequestId });
+  await assert.rejects(node.execute.call(ctx)); assert.equal(ctx.calls.length, 0);
+});
+
+test('ambiguous transcription admission failure is not retried', async () => {
+  const ctx = context({ resource: 'transcription', operation: 'submit', inputBinary: { data: { data: validWav() } } }, [new Error('connection lost after request')]);
+  await assert.rejects(node.execute.call(ctx)); assert.equal(ctx.calls.length, 1);
+});
+
+test('multiple transcription inputs preserve each input pairing', async () => {
+  const generationUuid = '11111111-1111-4111-8111-111111111111';
+  const wav = validWav();
+  const ctx = context({ resource: 'transcription', operation: 'submit', inputItems: [
+    { json: { input: 1 }, binary: { data: { data: wav } } },
+    { json: { input: 2 }, binary: { data: { data: wav } } },
+  ] }, [
+    { statusCode: 202, body: { generation: { generation_uuid: generationUuid, status: 'queued' } } },
+    { statusCode: 202, body: { generation: { generation_uuid: generationUuid, status: 'queued' } } },
+  ]);
+  const [result] = await node.execute.call(ctx);
+  assert.deepEqual(result.map(item => item.pairedItem), [{ item: 0 }, { item: 1 }]);
+  assert.equal(ctx.calls.length, 2);
+});
+
+for (const status of ['queued', 'processing', 'failed', 'cancelled']) test(`Get reports ${status} without fetching a transcript artifact`, async () => {
+  const generationUuid = '11111111-1111-4111-8111-111111111111';
+  const ctx = context({ resource: 'transcription', operation: 'get', generationUuid },
+    [{ generation: { generation_uuid: generationUuid, status } }]);
+  const [result] = await node.execute.call(ctx);
+  assert.equal(result[0].json.status, status); assert.equal(result[0].json.text, undefined);
+  assert.equal(ctx.calls.length, 1); assert.equal(ctx.unauthenticatedCalls.length, 0);
+  assert.deepEqual(result[0].pairedItem, { item: 0 });
+});
+
+test('Get retrieves completed transcript without forwarding Giggy authentication', async () => {
+  const generationUuid = '11111111-1111-4111-8111-111111111111';
+  const ctx = context({ resource: 'transcription', operation: 'get', generationUuid },
+    [{ generation: { generation_uuid: generationUuid, status: 'completed', result: { url: 'https://signed.example/result?sig=secret' } } }]);
+  const [result] = await node.execute.call(ctx);
+  assert.equal(result[0].json.text, 'recognized words'); assert.equal(result[0].json.language, 'en');
+  assert.equal(ctx.calls.length, 1); assert.equal(ctx.unauthenticatedCalls.length, 1);
+  assert.equal(ctx.unauthenticatedCalls[0].url, 'https://signed.example/result?sig=secret');
+  assert.equal(ctx.unauthenticatedCalls[0].headers, undefined);
 });
