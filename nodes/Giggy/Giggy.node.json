@@ -6,12 +6,12 @@
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://github.com/giggy-ai/n8n-nodes-giggy#credentials"
+				"url": "https://github.com/giggy-hq/n8n-nodes-giggy#credentials"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://github.com/giggy-ai/n8n-nodes-giggy#readme"
+				"url": "https://github.com/giggy-hq/n8n-nodes-giggy#readme"
 			}
 		]
 	}

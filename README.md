@@ -83,7 +83,7 @@ The maintained test suite covers TTS and voice catalog behavior plus recorded ST
 
 ## Release and verification
 
-The public source is [giggy-ai/n8n-nodes-giggy](https://github.com/giggy-ai/n8n-nodes-giggy). Version-tag releases publish through GitHub Actions with npm provenance. Configure npm authorization before creating the first version tag; the package is then submitted through the [n8n Creator Portal](https://creators.n8n.io/nodes). Verification is granted only by n8n after review.
+The public source is [giggy-hq/n8n-nodes-giggy](https://github.com/giggy-hq/n8n-nodes-giggy). Version-tag releases publish through GitHub Actions with npm provenance. Configure npm authorization before creating the first version tag; the package is then submitted through the [n8n Creator Portal](https://creators.n8n.io/nodes). Verification is granted only by n8n after review.
 
 ## Resources
 
@@ -93,7 +93,7 @@ The public source is [giggy-ai/n8n-nodes-giggy](https://github.com/giggy-ai/n8n-
 - [OpenAI TTS Alternative](https://giggy.ai/compare/openai-tts-alternative)
 - [Giggy Speech API documentation](https://giggy.ai/docs/speech-api)
 - [Live OpenAPI contract](https://api.giggy.ai/v1/openapi.json)
-- [Giggy examples](https://github.com/giggy-ai/giggy-examples)
+- [Giggy examples](https://github.com/giggy-hq/giggy-examples)
 - [n8n verification guidelines](https://docs.n8n.io/connect/create-nodes/build-your-node/reference/verification-guidelines/)
 
 ## License

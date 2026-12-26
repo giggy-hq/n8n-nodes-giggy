@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-giggy",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Official Giggy speech, recorded transcription, and voice catalog nodes for n8n",
   "license": "MIT",
   "homepage": "https://giggy.ai",
@@ -13,7 +13,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/giggy-ai/n8n-nodes-giggy.git"
+    "url": "git+https://github.com/giggy-hq/n8n-nodes-giggy.git"
   },
   "scripts": {
     "build": "n8n-node build",

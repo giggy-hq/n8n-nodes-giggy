@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Point project links to github.com/giggy-hq. No behavior changes.
+
 ## 0.1.3
 
 - Batch accepts up to 20,000 characters, the same as Fast (was 1,250).
