@@ -1,9 +1,9 @@
 {
   "name": "n8n-nodes-giggy",
   "version": "0.1.3",
-  "description": "Official Giggy text-to-speech and voice catalog nodes for n8n",
+  "description": "Official Giggy speech, recorded transcription, and voice catalog nodes for n8n",
   "license": "MIT",
-  "homepage": "https://github.com/giggy-ai/n8n-nodes-giggy",
+  "homepage": "https://giggy.ai",
   "keywords": [
     "n8n-community-node-package"
   ],
