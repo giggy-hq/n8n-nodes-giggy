@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- Stop sending the Giggy API key to the storage host that serves Batch and Fast audio. The node now downloads the audio in a separate request without credentials.
+- Fill the request ID and character cost outputs again. They were empty for redirected audio.
+- Refuse audio URLs that are not HTTPS.
+
 ## 0.1.4
 
 - Point project links to github.com/giggy-hq. No behavior changes.

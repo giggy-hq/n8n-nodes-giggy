@@ -25,6 +25,8 @@ function context(parameters = {}, responses = []) {
       },
       httpRequest: async function (request) {
         unauthenticatedCalls.push(request);
+        if (parameters.download instanceof Error) throw parameters.download;
+        if (parameters.download) return parameters.download;
         if (parameters.artifactError) throw parameters.artifactError;
         return parameters.artifact || { text: 'recognized words', language: 'en', audio_duration_ms: 1200 };
       },
@@ -87,6 +89,48 @@ for (const response of [
   { statusCode: 202, body: audio, headers: { 'content-type': 'audio/mpeg' } },
 ]) test(`Do not turn an invalid response into audio (${response.statusCode}, ${response.headers['content-type']}, ${response.body.length} bytes)`, async () => {
   await assert.rejects(node.execute.call(context({}, [response])));
+});
+const signedUrl = 'https://storage.example/audio.mp3?X-Amz-Signature=secret';
+const redirect = (location) => ({ statusCode: 303, body: Buffer.alloc(0),
+  headers: { ...(location === undefined ? {} : { location }), 'request-id': 'trace-303', 'character-cost': '17' } });
+for (const mode of ['batch', 'fast']) test(`${mode} downloads redirected audio without the API key and keeps the first response's metadata`, async () => {
+  const ctx = context({ mode, download: { statusCode: 200, body: audio, headers: { 'content-type': 'audio/mpeg' } } }, [redirect(signedUrl)]);
+  const [result] = await node.execute.call(ctx);
+  assert.equal(ctx.calls.length, 1); assert.equal(ctx.calls[0].disableFollowRedirect, true);
+  assert.equal(ctx.unauthenticatedCalls.length, 1);
+  const download = ctx.unauthenticatedCalls[0];
+  assert.equal(download.url, signedUrl); assert.equal(download.method, 'GET');
+  assert.equal(download.headers, undefined); assert.equal(download.body, undefined); assert.equal(download.disableFollowRedirect, true);
+  assert.equal(result[0].binary.data.data, audio.toString('base64'));
+  assert.equal(result[0].json.requestId, 'trace-303'); assert.equal(result[0].json.characterCost, '17');
+});
+test('Direct audio needs no second request', async () => {
+  const ctx = context(); const [result] = await node.execute.call(ctx);
+  assert.equal(ctx.unauthenticatedCalls.length, 0); assert.equal(result[0].json.requestId, 'trace-1'); assert.equal(result[0].json.characterCost, '0');
+});
+for (const status of [302, 307, 401, 402, 429, 503]) test(`HTTP ${status} stays an API error and nothing is downloaded`, async () => {
+  const ctx = context({}, [{ ...redirect(signedUrl), statusCode: status }]);
+  await assert.rejects(node.execute.call(ctx), (error) => error.name === 'NodeApiError' && error.httpCode === String(status));
+  assert.equal(ctx.calls.length, 1); assert.equal(ctx.calls[0].ignoreHttpStatusErrors, true); assert.equal(ctx.unauthenticatedCalls.length, 0);
+});
+for (const location of ['http://storage.example/a', '//storage.example/a', '/a', 'file:///a', 'https://', 'https://user:pass@storage.example/a', '', undefined]) test(`Refuse the unsafe audio URL ${location} without requesting it`, async () => {
+  const ctx = context({}, [redirect(location)]);
+  await assert.rejects(node.execute.call(ctx), /invalid audio URL \(request trace-303\)/);
+  assert.equal(ctx.calls.length, 1); assert.equal(ctx.unauthenticatedCalls.length, 0);
+});
+test('A failed download is not retried and does not expose the signed URL', async () => {
+  const failure = Object.assign(new Error(`GET ${signedUrl} failed`), { config: { url: signedUrl } });
+  const ctx = context({ download: failure }, [redirect(signedUrl)]);
+  await assert.rejects(node.execute.call(ctx), (error) => {
+    assert.match(error.message, /download failed \(request trace-303\)/);
+    assert.doesNotMatch(require('node:util').inspect(error, { depth: 8 }), /secret|storage\.example/);
+    return true;
+  });
+  assert.equal(ctx.calls.length, 1); assert.equal(ctx.unauthenticatedCalls.length, 1);
+});
+test('Downloaded content must be a non-empty MP3', async () => {
+  for (const download of [{ statusCode: 200, body: Buffer.from('<xml/>'), headers: { 'content-type': 'application/xml' } }, { statusCode: 200, body: Buffer.alloc(0), headers: { 'content-type': 'audio/mpeg' } }])
+    await assert.rejects(node.execute.call(context({ download }, [redirect(signedUrl)])), /completed MP3/);
 });
 test('API failure does not retry, switch modes, or emit an audio file', async () => {
   const ctx = context({}, [new Error('Request failed with status code 429')]);
