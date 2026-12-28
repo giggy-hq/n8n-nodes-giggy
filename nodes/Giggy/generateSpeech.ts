@@ -1,5 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+
+type AudioResponse = { body: Buffer; headers: Record<string, string>; statusCode: number };
 
 export async function generateSpeech(
 	this: IExecuteFunctions,
@@ -14,7 +16,7 @@ export async function generateSpeech(
 	const binaryProperty = options.binaryProperty ?? 'data';
 	const idempotencyKey =
 		options.idempotencyKey || `n8n:${this.getExecutionId()}:${this.getNode().id}:${itemIndex}`;
-	const reject = (message: string) => {
+	const reject = (message: string): never => {
 		throw new NodeOperationError(this.getNode(), message, { itemIndex });
 	};
 	if (!['batch', 'fast'].includes(mode)) reject('Choose Batch or Fast generation');
@@ -52,26 +54,61 @@ export async function generateSpeech(
 		headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
 		encoding: 'arraybuffer',
 		returnFullResponse: true,
+		disableFollowRedirect: true,
+		ignoreHttpStatusErrors: true,
 		timeout: (timeout as number) * 1000,
-	})) as { body: Buffer; headers: Record<string, string>; statusCode: number };
+	})) as AudioResponse;
+	// n8n treats an unfollowed 303 as an error, so status errors are raised here instead.
+	if (response.statusCode >= 300 && response.statusCode !== 303)
+		throw new NodeApiError(
+			this.getNode(),
+			{
+				message: `Request failed with status code ${response.statusCode}`,
+				httpCode: String(response.statusCode),
+			},
+			{ itemIndex },
+		);
+	const requestId = response.headers['request-id'] ?? '';
+	let audio = response;
+	if (response.statusCode === 303) {
+		// The signed storage URL must not receive the API key, so download it without credentials.
+		const audioUrl = response.headers.location ?? '';
+		if (!/^https:\/\/[^/?#@]+(?:[/?#]|$)/i.test(audioUrl))
+			reject(`Giggy returned an invalid audio URL (request ${requestId || 'unknown'}).`);
+		try {
+			audio = (await this.helpers.httpRequest({
+				method: 'GET',
+				url: audioUrl,
+				encoding: 'arraybuffer',
+				returnFullResponse: true,
+				disableFollowRedirect: true,
+				timeout: (timeout as number) * 1000,
+			})) as AudioResponse;
+		} catch {
+			// The original error contains the signed URL, which grants access to the audio.
+			return reject(
+				`Giggy generated the audio, but the download failed (request ${requestId || 'unknown'}).`,
+			);
+		}
+	}
 	if (
-		response.statusCode !== 200 ||
-		!response.headers['content-type']?.toLowerCase().startsWith('audio/mpeg') ||
-		!Buffer.isBuffer(response.body) ||
-		!response.body.length
+		audio.statusCode !== 200 ||
+		!audio.headers['content-type']?.toLowerCase().startsWith('audio/mpeg') ||
+		!Buffer.isBuffer(audio.body) ||
+		!audio.body.length
 	) {
 		reject(
 			'Giggy did not return a completed MP3. Inspect the API response; do not retry with a different generation key.',
 		);
 	}
-	const binary = await this.helpers.prepareBinaryData(response.body, 'speech.mp3', 'audio/mpeg');
+	const binary = await this.helpers.prepareBinaryData(audio.body, 'speech.mp3', 'audio/mpeg');
 	return {
 		json: {
 			...this.getInputData()[itemIndex].json,
 			mode,
 			voiceId,
 			idempotencyKey,
-			requestId: response.headers['request-id'] ?? '',
+			requestId,
 			characterCost: response.headers['character-cost'] ?? '',
 		},
 		binary: { ...this.getInputData()[itemIndex].binary, [binaryProperty as string]: binary },

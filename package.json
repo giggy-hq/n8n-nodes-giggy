@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-giggy",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Official Giggy speech, recorded transcription, and voice catalog nodes for n8n",
   "license": "MIT",
   "homepage": "https://giggy.ai",
